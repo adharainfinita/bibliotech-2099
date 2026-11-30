@@ -12,6 +12,7 @@ import { BookShare } from './entities/book-share.entity';
 import { Book } from '../books/entities/books.entity';
 import { User } from '../users/entities/users.entity';
 import { CreateBookShareDto } from './dto/create-book-share.dto';
+import { BookShareResponseDto } from './dto/book-share-response.dto';
 
 interface PostgresError {
   code: string;
@@ -29,6 +30,9 @@ export class BookSharesService {
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
   ) {}
+
+
+//*Create services
 
   async create(
     createBookShareDto: CreateBookShareDto,
@@ -80,4 +84,79 @@ export class BookSharesService {
       throw error;
     }
   }
+
+//* Read services
+
+async findSent(ownerId: string): Promise<BookShareResponseDto[]> {
+  const shares = await this.bookShareRepository.find({
+    where: {
+      book: {
+        owner: {
+          id: ownerId,
+        },
+      },
+    },
+    relations: {
+      book: {
+        owner: true,
+      },
+      recipient: true,
+    },
+    order: {
+      createdAt: 'DESC',
+    },
+  });
+
+  return shares.map((share) => this.toResponseDto(share));
+}
+
+async findReceived(recipientId: string): Promise<BookShareResponseDto[]> {
+  const shares = await this.bookShareRepository.find({
+    where: {
+      recipient: {
+        id: recipientId,
+      },
+    },
+    relations: {
+      book: {
+        owner: true,
+      },
+      recipient: true,
+    },
+    order: {
+      createdAt: 'DESC',
+    },
+  });
+
+  return shares.map((share) => this.toResponseDto(share));
+}
+
+//* Response mapper
+
+private toResponseDto(share: BookShare): BookShareResponseDto {
+  return {
+    id: share.id,
+    createdAt: share.createdAt,
+
+    book: {
+      id: share.book.id,
+      title: share.book.title,
+      author: share.book.author,
+      genre: share.book.genre,
+      description: share.book.description,
+      fileUrl: share.book.fileUrl,
+      coverImageUrl: share.book.coverImageUrl,
+    },
+
+    owner: {
+      id: share.book.owner.id,
+      username: share.book.owner.username,
+    },
+
+    recipient: {
+      id: share.recipient.id,
+      username: share.recipient.username,
+    },
+  };
+}
 }

@@ -4,6 +4,7 @@ import {
   Post,
   UseGuards,
   Req,
+  Get,
 } from '@nestjs/common';
 import { Request } from 'express';
 
@@ -34,5 +35,17 @@ export class BookSharesController {
       createBookShareDto,
       request.user.userId,
     );
+  }
+
+  @Get('sent')
+  @UseGuards(JwtAuthGuard)
+  async findSent(@Req() request: AuthenticatedRequest) {
+    return this.bookSharesService.findSent(request.user.userId);
+  }
+
+  @Get('received')
+  @UseGuards(JwtAuthGuard)
+  async findReceived(@Req() request: AuthenticatedRequest) {
+    return this.bookSharesService.findReceived(request.user.userId);
   }
 }
