@@ -87,76 +87,104 @@ export class BookSharesService {
 
 //* Read services
 
-async findSent(ownerId: string): Promise<BookShareResponseDto[]> {
-  const shares = await this.bookShareRepository.find({
-    where: {
-      book: {
-        owner: {
-          id: ownerId,
+  async findSent(ownerId: string): Promise<BookShareResponseDto[]> {
+    const shares = await this.bookShareRepository.find({
+      where: {
+        book: {
+          owner: {
+            id: ownerId,
+          },
         },
       },
-    },
-    relations: {
-      book: {
-        owner: true,
+      relations: {
+        book: {
+          owner: true,
+        },
+        recipient: true,
       },
-      recipient: true,
-    },
-    order: {
-      createdAt: 'DESC',
-    },
-  });
+      order: {
+        createdAt: 'DESC',
+      },
+    });
 
-  return shares.map((share) => this.toResponseDto(share));
-}
+    return shares.map((share) => this.toResponseDto(share));
+  }
 
-async findReceived(recipientId: string): Promise<BookShareResponseDto[]> {
-  const shares = await this.bookShareRepository.find({
-    where: {
+  async findReceived(recipientId: string): Promise<BookShareResponseDto[]> {
+    const shares = await this.bookShareRepository.find({
+      where: {
+        recipient: {
+          id: recipientId,
+        },
+      },
+      relations: {
+        book: {
+          owner: true,
+        },
+        recipient: true,
+      },
+      order: {
+        createdAt: 'DESC',
+      },
+    });
+
+    return shares.map((share) => this.toResponseDto(share));
+  }
+
+  //* Response mapper
+
+  private toResponseDto(share: BookShare): BookShareResponseDto {
+    return {
+      id: share.id,
+      createdAt: share.createdAt,
+
+      book: {
+        id: share.book.id,
+        title: share.book.title,
+        author: share.book.author,
+        genre: share.book.genre,
+        description: share.book.description,
+        fileUrl: share.book.fileUrl,
+        coverImageUrl: share.book.coverImageUrl,
+      },
+
+      owner: {
+        id: share.book.owner.id,
+        username: share.book.owner.username,
+      },
+
       recipient: {
-        id: recipientId,
+        id: share.recipient.id,
+        username: share.recipient.username,
       },
-    },
-    relations: {
-      book: {
-        owner: true,
+    };
+  }
+
+  //* Delete services
+  async remove(id: string, ownerId: string): Promise<{ message: string }> {
+    const share = await this.bookShareRepository.findOne({
+      where: { id },
+      relations: {
+        book: {
+          owner: true,
+        },
       },
-      recipient: true,
-    },
-    order: {
-      createdAt: 'DESC',
-    },
-  });
+    });
 
-  return shares.map((share) => this.toResponseDto(share));
-}
+    if (!share) {
+      throw new NotFoundException(`Book share with id ${id} not found`);
+    }
 
-//* Response mapper
+    if (share.book.owner.id !== ownerId) {
+      throw new ForbiddenException(
+        'You are not allowed to revoke this book share',
+      );
+    }
 
-private toResponseDto(share: BookShare): BookShareResponseDto {
-  return {
-    id: share.id,
-    createdAt: share.createdAt,
+    await this.bookShareRepository.remove(share);
 
-    book: {
-      id: share.book.id,
-      title: share.book.title,
-      author: share.book.author,
-      genre: share.book.genre,
-      description: share.book.description,
-      fileUrl: share.book.fileUrl,
-      coverImageUrl: share.book.coverImageUrl,
-    },
-
-    owner: {
-      id: share.book.owner.id,
-      username: share.book.owner.username,
-    },
-
-    recipient: {
-      id: share.recipient.id,
-      username: share.recipient.username,
-    },
-  };
-}
+    return {
+      message: 'Book share revoked successfully',
+    };
+  }
 }

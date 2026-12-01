@@ -5,6 +5,9 @@ import {
   UseGuards,
   Req,
   Get,
+  Delete,
+  Param,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { Request } from 'express';
 
@@ -48,4 +51,17 @@ export class BookSharesController {
   async findReceived(@Req() request: AuthenticatedRequest) {
     return this.bookSharesService.findReceived(request.user.userId);
   }
+
+  @Delete(':id')
+  @UseGuards(JwtAuthGuard)
+  async remove(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.bookSharesService.remove(
+      id,
+      request.user.userId,
+    );
+  }
+
 }
